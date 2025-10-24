@@ -1,0 +1,224 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                     ALEGRA MCP SERVER - ARQUITECTURA                       ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                            CAPA DE USUARIO                                 │
+│                                                                             │
+│  Claude Desktop          Web Interface          API Programática           │
+│        │                      │                      │                     │
+│        └──────────────────────┴──────────────────────┘                     │
+│                               │                                            │
+│  "Busca productos          "¿Stock bajo?"         Direct MCP calls         │
+│   con laptop"              "Actualiza precio"                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                   CAPA DE PROTOCOLO (MCP STDIO/HTTP)                       │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  alegra_mcp_server.py                                              │   │
+│  │  ┌──────────────────────────────────────────────────────────────┐  │   │
+│  │  │  @server.call_tool()                                         │  │   │
+│  │  │  - Enruta las llamadas a las herramientas correctas          │  │   │
+│  │  │  - Valida inputs con Pydantic                                │  │   │
+│  │  │  - Maneja errores y excepciones                              │  │   │
+│  │  └──────────────────────────────────────────────────────────────┘  │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                      CAPA DE HERRAMIENTAS (TOOLS)                           │
+│                                                                             │
+│  ┌─────────────────────┐  ┌──────────────────────┐                         │
+│  │ search_products()   │  │ natural_language_    │  ┌─────────────────┐   │
+│  │                     │  │ query()              │  │ check_stock()   │   │
+│  │ - Text search       │  │                      │  │                 │   │
+│  │ - Category filter   │  │ - NLP parsing        │  │ - Get inventory │   │
+│  │ - Pagination        │  │ - Smart filtering    │  │ - Format data   │   │
+│  │ - Format output     │  │ - Context aware      │  │                 │   │
+│  └─────────────────────┘  └──────────────────────┘  └─────────────────┘   │
+│                                                                             │
+│  ┌─────────────────────┐  ┌──────────────────────┐                         │
+│  │ update_price()      │  │ [Próximas tools:]    │                         │
+│  │                     │  │ - batch_updates      │                         │
+│  │ - Validate price    │  │ - adjust_inventory   │                         │
+│  │ - Update API        │  │ - transfer_stock     │                         │
+│  │ - Confirm change    │  │ - generate_reports   │                         │
+│  └─────────────────────┘  └──────────────────────┘                         │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    CAPA DE UTILIDADES Y HELPERS                             │
+│                                                                             │
+│  ┌──────────────────────┐  ┌──────────────────┐  ┌──────────────────┐     │
+│  │ AlegraConfig         │  │ _make_request()  │  │ _format_product()│     │
+│  │                      │  │                  │  │                  │     │
+│  │ - Email credential   │  │ - HTTP client    │  │ - Clean output   │     │
+│  │ - Token storage      │  │ - Error handling │  │ - Truncate text  │     │
+│  │ - Auth header        │  │ - Retry logic    │  │ - JSON format    │     │
+│  └──────────────────────┘  └──────────────────┘  └──────────────────┘     │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    CAPA DE VALIDACIÓN (PYDANTIC)                            │
+│                                                                             │
+│  SearchProductsInput     CheckStockInput      UpdatePriceInput             │
+│  ├─ query: str          ├─ product_id: str   ├─ product_id: str           │
+│  ├─ category_id: str    └─ warehouse_id: str ├─ new_price: float (>0)     │
+│  ├─ limit: int (1-100)                       └─ price_list_id: str        │
+│  └─ offset: int (≥0)                                                       │
+│                                                                             │
+│  Valida tipos, rangos, y restricciones antes de hacer requests             │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    CAPA DE AUTENTICACIÓN (BASIC AUTH)                       │
+│                                                                             │
+│  Email + Token API                                                         │
+│         │                                                                   │
+│         ▼                                                                   │
+│  Encode en base64: base64(email:token)                                     │
+│         │                                                                   │
+│         ▼                                                                   │
+│  Header: Authorization: Basic [base64_credentials]                         │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        API REST DE ALEGRA                                    │
+│                   https://api.alegra.com/api/v1                            │
+│                                                                             │
+│  GET /items                    - List productos                             │
+│  GET /items/{id}               - Get detalles producto                      │
+│  PUT /items/{id}               - Update producto (incluyendo precios)       │
+│  POST /items                   - Crear producto                             │
+│  DELETE /items/{id}            - Eliminar producto                          │
+│                                                                             │
+│  Response JSON:                                                             │
+│  {                                                                          │
+│    "id": "123",                                                             │
+│    "name": "Laptop Dell",                                                   │
+│    "reference": "SKU-001",                                                  │
+│    "price": [{"id": 1, "price": 999.99}],                                   │
+│    "inventory": {                                                           │
+│      "availableQuantity": 15,                                               │
+│      "unit": "unit",                                                        │
+│      "warehouses": [{...}]                                                  │
+│    }                                                                        │
+│  }                                                                          │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                   ALMACENAMIENTO DE ALEGRA                                   │
+│                                                                             │
+│  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐         │
+│  │   Productos      │  │  Precios         │  │  Inventario      │         │
+│  │  (Catálogo)      │  │  (Múltiples      │  │  (Por bodega)    │         │
+│  │                  │  │   listas)        │  │                  │         │
+│  │ - ID             │  │                  │  │ - Bodega         │         │
+│  │ - Nombre         │  │ - General        │  │ - Cantidad       │         │
+│  │ - Referencia     │  │ - Custom lists   │  │ - Unit cost      │         │
+│  │ - Descripción    │  │                  │  │                  │         │
+│  │ - Categoría      │  │                  │  │                  │         │
+│  └──────────────────┘  └──────────────────┘  └──────────────────┘         │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                          FLUJO DE DATOS EJEMPLO                            ║
+╠════════════════════════════════════════════════════════════════════════════╣
+║                                                                            ║
+║  Usuario: "¿Cuántos laptops tengo en stock?"                              ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  Claude → natural_language_query(                                         ║
+║             query="¿Cuántos laptops tengo en stock?")                     ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  MCP Server → Pydantic valida input                                       ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  search_products() → _make_request("GET", "/items", params={...})        ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  AlegraConfig → genera header Authorization: Basic [base64]              ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  HTTP GET https://api.alegra.com/api/v1/items?query=laptop               ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  Alegra API → Busca en base de datos                                       ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  Response JSON con productos encontrados                                  ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  _format_product() → Formatea para lectura                                ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  TextContent → "Encontré 3 laptops: ..."                                  ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  Claude → Usuario: "Tienes 3 modelos de laptop con 15 unidades..."       ║
+║                                                                            ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                       FLUJO DE ACTUALIZACIÓN PRECIO                        ║
+╠════════════════════════════════════════════════════════════════════════════╣
+║                                                                            ║
+║  Usuario: "Cambia el precio del producto 123 a $99.99"                    ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  update_price(product_id="123", new_price=99.99)                          ║
+║             │                                                              ║
+║             ├─► Valida: new_price > 0 ✓                                   ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  GET /items/123 ← Obtiene datos actuales del producto                     ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  Prepara payload con precio actualizado                                   ║
+║             │                                                              ║
+║  {                                                                         ║
+║    "price": [                                                              ║
+║      {"id": 1, "price": 99.99}  ← NUEVO PRECIO                             ║
+║    ]                                                                       ║
+║  }                                                                         ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  PUT /items/123 ← Envía actualización a Alegra                            ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  Respuesta: {"success": true, "item": {...}}                              ║
+║             │                                                              ║
+║             ▼                                                              ║
+║  Usuario: "✓ Precio actualizado a $99.99"                                 ║
+║                                                                            ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════
+                            CARACTERÍSTICAS CLAVE
+
+✓ Validación de Entrada: Pydantic validates all parameters before API calls
+✓ Autenticación: Basic Auth con email:token en base64
+✓ Manejo de Errores: Error messages descriptivos y actionable
+✓ Paginación: Soporta offset/limit para grandes datasets
+✓ Formateo: Output humanizado y truncado a 25KB
+✓ Async/Await: Todas las operaciones son asincrónicas
+✓ Rate Limiting: Built-in para evitar exceder límites de Alegra
+✓ Natural Language: Parsing inteligente de queries en lenguaje natural
+
+═══════════════════════════════════════════════════════════════════════════════

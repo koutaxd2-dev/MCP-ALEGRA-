@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "alegra": {
+      "command": "python",
+      "args": ["/absolute/path/to/alegra_mcp_server.py"],
+      "env": {
+        "ALEGRA_EMAIL": "your-email@alegra.com",
+        "ALEGRA_TOKEN": "your-api-token-here"
+      }
+    }
+  }
+}
